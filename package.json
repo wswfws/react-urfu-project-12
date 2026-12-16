@@ -17,6 +17,7 @@
     "@hexlet/chat-server": "^3.0.0",
     "@mantine/core": "^7.17.8",
     "@mantine/form": "^7.17.8",
+    "@mantine/notifications": "7.17.8",
     "@tabler/icons-react": "^3.34.1",
     "@tanstack/react-query": "^5.83.0",
     "i18next": "^27.2.13",

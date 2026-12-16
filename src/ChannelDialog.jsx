@@ -1,5 +1,6 @@
 import { Button, Group, Modal, Stack, Text, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
+import { notifications } from '@mantine/notifications';
 import { useTranslation } from 'react-i18next';
 import { requestErrorText } from './i18n.js';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -41,6 +42,12 @@ export default function ChannelDialog({ kind, channel, channels, token, onClose,
       queryClient.invalidateQueries({ queryKey: ['channels'] });
       if (removing) queryClient.invalidateQueries({ queryKey: ['messages'] });
       if (kind === 'create') onCreated(result.id);
+      notifications.show({
+        message: t(`notifications.channel.${kind}`),
+        color: 'green',
+        role: 'status',
+        closeButtonProps: { 'aria-label': t('common.close') },
+      });
       onClose();
     },
   });

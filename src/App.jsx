@@ -78,8 +78,18 @@ function App({ socket }) {
 
   const messageForm = useForm({ initialValues: { text: '' }, validate: { text: (value) => (value.trim() ? null : t('messages.required')) } });
 
-  const channelsQuery = useQuery({ queryKey: ['channels'], queryFn: () => getChannels(token), enabled: Boolean(token) });
-  const messagesQuery = useQuery({ queryKey: ['messages'], queryFn: () => getMessages(token), enabled: Boolean(token) });
+  const channelsQuery = useQuery({
+    queryKey: ['channels'],
+    queryFn: () => getChannels(token),
+    enabled: Boolean(token),
+    meta: { errorTitleKey: 'notifications.channelsLoadFailed' },
+  });
+  const messagesQuery = useQuery({
+    queryKey: ['messages'],
+    queryFn: () => getMessages(token),
+    enabled: Boolean(token),
+    meta: { errorTitleKey: 'messages.loadFailed' },
+  });
   const channels = channelsQuery.data ?? [];
   const messages = messagesQuery.data ?? [];
   const defaultChannel = channels.find((channel) => channel.name === 'general') ?? channels[0];

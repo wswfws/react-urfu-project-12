@@ -1,10 +1,12 @@
 import { useEffect } from 'react';
 import { I18nextProvider, useTranslation } from 'react-i18next';
-import { createI18n } from './i18n.js';
+import { createI18n, requestErrorText } from './i18n.js';
+import { Notifications, notifications } from '@mantine/notifications';
 import { Anchor, Button, Group, MantineProvider, Stack, Text, Title, createTheme } from '@mantine/core';
 import { BrowserRouter, Link, Outlet, Route, Routes, useNavigate } from 'react-router';
-import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
+import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import '@mantine/core/styles.css';
+import '@mantine/notifications/styles.css';
 import './styles.css';
 import App from './App.jsx';
 import AuthPage from './AuthPage.jsx';
@@ -18,6 +20,35 @@ const theme = createTheme({
     violet: ['#f5eff8', '#e9def0', '#d6c2e2', '#c1a4d2', '#aa82c0', '#9469ac', '#805694', '#6c467d', '#593a67', '#472e51'],
   },
 });
+
+function NetworkNotifications() {
+  const { t } = useTranslation();
+  useEffect(() => {
+    const id = 'network-offline';
+    const showOffline = () => notifications.show({
+      id,
+      title: t('notifications.offline'),
+      message: t('common.connection'),
+      color: 'red',
+      autoClose: false,
+      withCloseButton: false,
+      role: 'alert',
+    });
+    const hideOffline = () => notifications.hide(id);
+
+    window.addEventListener('offline', showOffline);
+    window.addEventListener('online', hideOffline);
+    if (!navigator.onLine) showOffline();
+
+    return () => {
+      window.removeEventListener('offline', showOffline);
+      window.removeEventListener('online', hideOffline);
+      hideOffline();
+    };
+  }, [t]);
+
+  return null;
+}
 
 function SiteLayout() {
   const { t, i18n } = useTranslation();
@@ -61,6 +92,24 @@ function NotFound() {
 const init = async (socket) => {
   const i18n = await createI18n();
   const queryClient = new QueryClient({
+    queryCache: new QueryCache({
+      onError: (error, query) => {
+        const titleKey = query.meta?.errorTitleKey;
+        if (!titleKey || error.status === 401 || !navigator.onLine) return;
+
+        notifications.show({
+          id: `load-${query.queryHash}`,
+          title: i18n.t(titleKey),
+          message: requestErrorText(i18n.t, error),
+          color: 'red',
+          role: 'alert',
+          closeButtonProps: { 'aria-label': i18n.t('common.close') },
+        });
+      },
+      onSuccess: (_data, query) => {
+        if (query.meta?.errorTitleKey) notifications.hide(`load-${query.queryHash}`);
+      },
+    }),
     defaultOptions: {
       queries: { staleTime: 30_000, refetchOnWindowFocus: false, retry: false },
     },
@@ -69,6 +118,8 @@ const init = async (socket) => {
   return (
     <MantineProvider theme={theme}>
       <I18nextProvider i18n={i18n}>
+        <Notifications position="top-right" />
+        <NetworkNotifications />
         <QueryClientProvider client={queryClient}>
           <BrowserRouter>
             <Routes>
