@@ -1,4 +1,5 @@
-import { MantineProvider, createTheme } from '@mantine/core';
+import { Button, MantineProvider, Stack, Text, Title, createTheme } from '@mantine/core';
+import { BrowserRouter, Link, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@mantine/core/styles.css';
 import './styles.css';
@@ -13,6 +14,16 @@ const theme = createTheme({
   },
 });
 
+function NotFound() {
+  return (
+    <Stack component="main" align="center" justify="center" mih="100dvh" p="md">
+      <Title order={1}>404 — Страница не найдена</Title>
+      <Text c="dimmed">Проверьте адрес или вернитесь на главную.</Text>
+      <Button component={Link} to="/">На главную</Button>
+    </Stack>
+  );
+}
+
 const init = async (socket) => {
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -23,7 +34,15 @@ const init = async (socket) => {
   return (
     <MantineProvider theme={theme}>
       <QueryClientProvider client={queryClient}>
-        <App socket={socket} />
+        <BrowserRouter>
+          <Routes>
+            <Route element={<App socket={socket} />}>
+              <Route index element={null} />
+              <Route path="login" element={null} />
+            </Route>
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </BrowserRouter>
       </QueryClientProvider>
     </MantineProvider>
   );

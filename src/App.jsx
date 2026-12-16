@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Navigate, useMatch } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from '@mantine/form';
 import {
@@ -75,6 +76,7 @@ function AuthScreen({ form, isSignUp, setIsSignUp, mutation }) {
 }
 
 function App({ socket }) {
+  const isLoginRoute = Boolean(useMatch('/login'));
   const queryClient = useQueryClient();
   const token = useChatStore((state) => state.token);
   const username = useChatStore((state) => state.username);
@@ -187,13 +189,19 @@ function App({ socket }) {
   }, [channelMessages, search]);
 
   if (!token || !username) {
+    if (!isLoginRoute) return <Navigate to="/login" replace />;
     return <AuthScreen form={authForm} isSignUp={isSignUp} setIsSignUp={setIsSignUp} mutation={authMutation} />;
   }
+
+  if (isLoginRoute) return <Navigate to="/" replace />;
 
   const submitMessage = messageForm.onSubmit(({ text }) => sendMutation.mutate(text));
   const logout = () => {
     queryClient.clear();
     clearSession();
+    setIsSignUp(false);
+    authForm.reset();
+    authMutation.reset();
     setProfileOpen(false);
   };
   const messageLoadError = messagesQuery.error?.message;
