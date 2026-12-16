@@ -3,6 +3,7 @@ import { useForm } from '@mantine/form';
 import { notifications } from '@mantine/notifications';
 import { useTranslation } from 'react-i18next';
 import { requestErrorText } from './i18n.js';
+import { filterProfanity } from './profanity.js';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createChannel, removeChannel, renameChannel } from './chatData.js';
 
@@ -15,7 +16,7 @@ export default function ChannelDialog({ kind, channel, channels, token, onClose,
     initialValues: { name: channel?.name ?? '' },
     validate: {
       name: (value) => {
-        const name = value.trim();
+        const name = filterProfanity(value.trim());
         if (name.length < 3 || name.length > 20) return t('common.nameLength');
         if (channels.some((item) => item.id !== channel?.id && item.name === name)) {
           return t('channels.duplicate');
