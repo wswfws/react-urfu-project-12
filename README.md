@@ -30,6 +30,12 @@ make start
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/wswfws/react-urfu-project-12)
 
+## Мониторинг ошибок
+
+Создайте проект React в Sentry и добавьте его DSN в переменную среды `VITE_SENTRY_DSN` сервиса Render. Vite читает эту переменную при сборке, поэтому после изменения выполните новый деплой с пересборкой. Подходит и DSN проекта Bugsink. Для этой переменной используйте клиентский DSN, без токенов доступа к аккаунту.
+
+SDK отправляет ошибки браузера только из production-сборок с настроенным DSN. Для проверки откройте опубликованную страницу, вызовите тестовую необработанную ошибку в отдельной браузерной сессии и найдите событие в списке Issues коллектора.
+
 ## Стек
 
 React, Vite, Mantine, Zustand, TanStack Query, `@mantine/form`, Socket.IO и `@hexlet/chat-server`.
