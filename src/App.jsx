@@ -89,8 +89,10 @@ function App({ socket }) {
   const setSession = useChatStore((state) => state.setSession);
   const clearSession = useChatStore((state) => state.clearSession);
   const [search, setSearch] = useState('');
-  const [isCreateOpen, setCreateOpen] = useState(false);
-  const [isProfileOpen, setProfileOpen] = useState(false);
+  const isCreateOpen = useChatStore((state) => state.isCreateOpen);
+  const setCreateOpen = useChatStore((state) => state.setCreateOpen);
+  const isProfileOpen = useChatStore((state) => state.isProfileOpen);
+  const setProfileOpen = useChatStore((state) => state.setProfileOpen);
   const [isMobileNavOpen, setMobileNavOpen] = useState(false);
   const [isSignUp, setIsSignUp] = useState(false);
   const [socketConnected, setSocketConnected] = useState(Boolean(socket?.connected));
@@ -206,7 +208,6 @@ function App({ socket }) {
     setIsSignUp(false);
     authForm.reset();
     authMutation.reset();
-    setProfileOpen(false);
   };
   const messageLoadError = messagesQuery.error?.message;
   const channelLoadError = channelsQuery.error?.message;

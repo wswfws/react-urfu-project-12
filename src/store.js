@@ -8,16 +8,20 @@ function readSession() {
   }
 }
 
+const initialChatUi = { activeChannelId: null, isCreateOpen: false, isProfileOpen: false };
+
 export const useChatStore = create((set) => ({
   ...readSession(),
-  activeChannelId: null,
+  ...initialChatUi,
   setActiveChannel: (activeChannelId) => set({ activeChannelId }),
+  setCreateOpen: (isCreateOpen) => set({ isCreateOpen }),
+  setProfileOpen: (isProfileOpen) => set({ isProfileOpen }),
   setSession: ({ token, username }) => {
     localStorage.setItem('hexlet-chat.session', JSON.stringify({ token, username }));
-    set({ token, username, activeChannelId: null });
+    set({ token, username, ...initialChatUi });
   },
   clearSession: () => {
     localStorage.removeItem('hexlet-chat.session');
-    set({ token: null, username: null, activeChannelId: null });
+    set({ token: null, username: null, ...initialChatUi });
   },
 }));
