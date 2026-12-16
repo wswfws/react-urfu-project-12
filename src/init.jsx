@@ -118,7 +118,7 @@ const init = async (socket) => {
   return (
     <MantineProvider theme={theme}>
       <I18nextProvider i18n={i18n}>
-        <Notifications position="top-right" />
+        <Notifications position="top-right" classNames={{ root: 'site-notifications' }} />
         <NetworkNotifications />
         <QueryClientProvider client={queryClient}>
           <BrowserRouter>
