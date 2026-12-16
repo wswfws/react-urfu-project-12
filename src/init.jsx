@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { I18nextProvider, useTranslation } from 'react-i18next';
 import { createI18n, requestErrorText } from './i18n.js';
-import { Notifications, notifications } from '@mantine/notifications';
+import { createNotificationsStore, Notifications, notifications } from '@mantine/notifications';
 import { Anchor, Button, Group, MantineProvider, Stack, Text, Title, createTheme } from '@mantine/core';
 import { BrowserRouter, Link, Outlet, Route, Routes, useNavigate } from 'react-router';
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
@@ -10,7 +10,7 @@ import '@mantine/notifications/styles.css';
 import './styles.css';
 import App from './App.jsx';
 import AuthPage from './AuthPage.jsx';
-import { useChatStore } from './store.js';
+import { AppStoresContext, createChatStore, useChatStore, useNotificationStore } from './store.js';
 
 const theme = createTheme({
   primaryColor: 'violet',
@@ -23,6 +23,7 @@ const theme = createTheme({
 
 function NetworkNotifications() {
   const { t } = useTranslation();
+  const notificationStore = useNotificationStore();
   useEffect(() => {
     const id = 'network-offline';
     const showOffline = () => notifications.show({
@@ -33,8 +34,8 @@ function NetworkNotifications() {
       autoClose: false,
       withCloseButton: false,
       role: 'alert',
-    });
-    const hideOffline = () => notifications.hide(id);
+    }, notificationStore);
+    const hideOffline = () => notifications.hide(id, notificationStore);
 
     window.addEventListener('offline', showOffline);
     window.addEventListener('online', hideOffline);
@@ -45,7 +46,7 @@ function NetworkNotifications() {
       window.removeEventListener('online', hideOffline);
       hideOffline();
     };
-  }, [t]);
+  }, [t, notificationStore]);
 
   return null;
 }
@@ -91,6 +92,7 @@ function NotFound() {
 
 const init = async (socket) => {
   const i18n = await createI18n();
+  const stores = { chat: createChatStore(), notifications: createNotificationsStore() };
   const queryClient = new QueryClient({
     queryCache: new QueryCache({
       onError: (error, query) => {
@@ -104,10 +106,10 @@ const init = async (socket) => {
           color: 'red',
           role: 'alert',
           closeButtonProps: { 'aria-label': i18n.t('common.close') },
-        });
+        }, stores.notifications);
       },
       onSuccess: (_data, query) => {
-        if (query.meta?.errorTitleKey) notifications.hide(`load-${query.queryHash}`);
+        if (query.meta?.errorTitleKey) notifications.hide(`load-${query.queryHash}`, stores.notifications);
       },
     }),
     defaultOptions: {
@@ -116,24 +118,26 @@ const init = async (socket) => {
   });
 
   return (
-    <MantineProvider theme={theme}>
-      <I18nextProvider i18n={i18n}>
-        <Notifications position="top-right" classNames={{ root: 'site-notifications' }} />
-        <NetworkNotifications />
-        <QueryClientProvider client={queryClient}>
-          <BrowserRouter>
-            <Routes>
-              <Route element={<SiteLayout />}>
-                <Route index element={<App socket={socket} />} />
-                <Route path="login" element={<AuthPage key="login" />} />
-                <Route path="signup" element={<AuthPage key="signup" isSignUp />} />
-                <Route path="*" element={<NotFound />} />
-              </Route>
-            </Routes>
-          </BrowserRouter>
-        </QueryClientProvider>
-      </I18nextProvider>
-    </MantineProvider>
+    <AppStoresContext.Provider value={stores}>
+      <MantineProvider theme={theme}>
+        <I18nextProvider i18n={i18n}>
+          <Notifications store={stores.notifications} position="top-right" classNames={{ root: 'site-notifications' }} />
+          <NetworkNotifications />
+          <QueryClientProvider client={queryClient}>
+            <BrowserRouter>
+              <Routes>
+                <Route element={<SiteLayout />}>
+                  <Route index element={<App socket={socket} />} />
+                  <Route path="login" element={<AuthPage key="login" />} />
+                  <Route path="signup" element={<AuthPage key="signup" isSignUp />} />
+                  <Route path="*" element={<NotFound />} />
+                </Route>
+              </Routes>
+            </BrowserRouter>
+          </QueryClientProvider>
+        </I18nextProvider>
+      </MantineProvider>
+    </AppStoresContext.Provider>
   );
 };
 

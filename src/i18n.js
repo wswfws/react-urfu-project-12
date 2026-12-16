@@ -16,5 +16,5 @@ export async function createI18n() {
 export function requestErrorText(t, error) {
   return error.status
     ? t('common.serverError', { status: error.status })
-    : t('common.connection');
+    : t('notifications.offline');
 }

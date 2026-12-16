@@ -1,4 +1,16 @@
-import { create } from 'zustand';
+import { createContext, useContext } from 'react';
+import { useStore } from 'zustand';
+import { createStore } from 'zustand/vanilla';
+
+export const AppStoresContext = createContext(null);
+
+export function useChatStore(selector) {
+  return useStore(useContext(AppStoresContext).chat, selector);
+}
+
+export function useNotificationStore() {
+  return useContext(AppStoresContext).notifications;
+}
 
 function readSession() {
   try {
@@ -10,7 +22,7 @@ function readSession() {
 
 const initialChatUi = { activeChannelId: null, channelDialog: null, isProfileOpen: false };
 
-export const useChatStore = create((set) => ({
+export const createChatStore = () => createStore((set) => ({
   ...readSession(),
   ...initialChatUi,
   setActiveChannel: (activeChannelId) => set({ activeChannelId }),

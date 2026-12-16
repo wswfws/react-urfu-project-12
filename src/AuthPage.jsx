@@ -65,15 +65,15 @@ export default function AuthPage({ isSignUp = false }) {
       <form className="auth-card" onSubmit={submit}>
         <div className="auth-logo" aria-hidden="true">{t('common.brandMark')}</div>
         <Title order={1} size="h3" ta="center">{isSignUp ? t('auth.signupTitle') : t('auth.loginTitle')}</Title>
-        <TextInput label={t('auth.username')} autoComplete="username" autoFocus withAsterisk disabled={mutation.isPending} {...form.getInputProps('username')} />
-        <PasswordInput visibilityToggleButtonProps={{ 'aria-label': t('common.togglePassword') }} label={t('auth.password')} autoComplete={isSignUp ? 'new-password' : 'current-password'} withAsterisk disabled={mutation.isPending} {...form.getInputProps('password')} />
+        <TextInput label={t(isSignUp ? 'auth.username' : 'auth.nickname')} autoComplete="username" autoFocus aria-required="true" disabled={mutation.isPending} {...form.getInputProps('username')} />
+        <PasswordInput visibilityToggleButtonProps={{ 'aria-label': t('common.togglePassword') }} label={t('auth.password')} autoComplete={isSignUp ? 'new-password' : 'current-password'} aria-required="true" disabled={mutation.isPending} {...form.getInputProps('password')} />
         {isSignUp && (
-          <PasswordInput visibilityToggleButtonProps={{ 'aria-label': t('common.togglePassword') }} label={t('auth.confirmation')} autoComplete="new-password" withAsterisk disabled={mutation.isPending} {...form.getInputProps('confirmation')} />
+          <PasswordInput visibilityToggleButtonProps={{ 'aria-label': t('common.togglePassword') }} label={t('auth.confirmation')} autoComplete="new-password" aria-required="true" disabled={mutation.isPending} {...form.getInputProps('confirmation')} />
         )}
         {formError && <Text c="red" size="sm" role="alert">{formError}</Text>}
         <Button type="submit" fullWidth loading={mutation.isPending}>{isSignUp ? t('auth.signup') : t('auth.login')}</Button>
         <Button component={Link} to={isSignUp ? '/login' : '/signup'} variant="subtle">
-          {isSignUp ? t('auth.loginLink') : t('auth.signupLink')}
+          {isSignUp ? t('auth.loginLink') : t('auth.signupTitle')}
         </Button>
       </form>
     </main>

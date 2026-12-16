@@ -4,12 +4,14 @@ import { notifications } from '@mantine/notifications';
 import { useTranslation } from 'react-i18next';
 import { requestErrorText } from './i18n.js';
 import { filterProfanity } from './profanity.js';
+import { useNotificationStore } from './store.js';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createChannel, removeChannel, renameChannel } from './chatData.js';
 
 export default function ChannelDialog({ kind, channel, channels, token, onClose, onCreated }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const notificationStore = useNotificationStore();
   const removing = kind === 'remove';
   const canSubmit = kind === 'create' || channel?.removable;
   const form = useForm({
@@ -48,7 +50,7 @@ export default function ChannelDialog({ kind, channel, channels, token, onClose,
         color: 'green',
         role: 'status',
         closeButtonProps: { 'aria-label': t('common.close') },
-      });
+      }, notificationStore);
       onClose();
     },
   });
@@ -89,7 +91,7 @@ export default function ChannelDialog({ kind, channel, channels, token, onClose,
             </Button>
             {canSubmit && (
               <Button type="submit" color={removing ? 'red' : undefined} loading={mutation.isPending} data-autofocus={removing ? true : undefined}>
-                {t({ create: 'channels.create', rename: 'channels.save', remove: 'channels.remove' }[kind])}
+                {t(removing ? 'channels.remove' : 'messages.send')}
               </Button>
             )}
           </Group>
