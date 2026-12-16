@@ -1,5 +1,7 @@
 # Hexlet Chat
 
+[Открыть Hexlet Chat на Render](https://react-urfu-project-12-dqte.onrender.com/)
+
 Учебный чат на React с сервером `@hexlet/chat-server`, REST API и Socket.IO.
 
 ## Требования
