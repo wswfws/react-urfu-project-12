@@ -123,7 +123,8 @@ function App({ socket }) {
   const messagesQuery = useQuery({ queryKey: ['messages'], queryFn: () => getMessages(token), enabled: Boolean(token) });
   const channels = channelsQuery.data ?? [];
   const messages = messagesQuery.data ?? [];
-  const activeChannel = channels.find((channel) => channel.id === activeChannelId) ?? channels[0];
+  const defaultChannel = channels.find((channel) => channel.name === 'general') ?? channels[0];
+  const activeChannel = channels.find((channel) => channel.id === activeChannelId) ?? defaultChannel;
   const currentUser = { name: username ?? '', initials: getInitials(username), color: 'blue', status: 'В сети' };
   const people = useMemo(() => {
     const names = [...new Set([username, ...messages.map((message) => message.username)].filter(Boolean))];
@@ -133,21 +134,26 @@ function App({ socket }) {
 
   useEffect(() => {
     if (channels.length > 0 && !channels.some((channel) => channel.id === activeChannelId)) {
-      setActiveChannel(channels[0].id);
+      setActiveChannel(defaultChannel.id);
     }
-  }, [activeChannelId, channels, setActiveChannel]);
+  }, [activeChannelId, channels, defaultChannel, setActiveChannel]);
 
   useEffect(() => {
     if (!socket) return undefined;
     const refreshChannels = () => queryClient.invalidateQueries({ queryKey: ['channels'] });
     const refreshMessages = () => queryClient.invalidateQueries({ queryKey: ['messages'] });
     const updateSocketStatus = () => setSocketConnected(Boolean(socket.connected));
+    const handleConnect = () => {
+      updateSocketStatus();
+      refreshChannels();
+      refreshMessages();
+    };
     const channelEvents = ['newChannel', 'renameChannel', 'removeChannel'];
     const messageEvents = ['newMessage', 'renameMessage', 'removeMessage'];
 
     channelEvents.forEach((eventName) => socket.on(eventName, refreshChannels));
     messageEvents.forEach((eventName) => socket.on(eventName, refreshMessages));
-    socket.on('connect', updateSocketStatus);
+    socket.on('connect', handleConnect);
     socket.on('disconnect', updateSocketStatus);
     socket.on('connect_error', updateSocketStatus);
     updateSocketStatus();
@@ -155,7 +161,7 @@ function App({ socket }) {
     return () => {
       channelEvents.forEach((eventName) => socket.off(eventName, refreshChannels));
       messageEvents.forEach((eventName) => socket.off(eventName, refreshMessages));
-      socket.off('connect', updateSocketStatus);
+      socket.off('connect', handleConnect);
       socket.off('disconnect', updateSocketStatus);
       socket.off('connect_error', updateSocketStatus);
     };
@@ -181,6 +187,8 @@ function App({ socket }) {
   });
 
   const sendMutation = useMutation({
+    networkMode: 'always',
+    retry: false,
     mutationFn: (text) => sendMessage(token, { channelId: activeChannel.id, username, body: text.trim() }),
     onSuccess: () => {
       messageForm.reset();
@@ -201,7 +209,9 @@ function App({ socket }) {
 
   if (isLoginRoute) return <Navigate to="/" replace />;
 
-  const submitMessage = messageForm.onSubmit(({ text }) => sendMutation.mutate(text));
+  const submitMessage = messageForm.onSubmit(({ text }) => {
+    if (activeChannel && !sendMutation.isPending) sendMutation.mutate(text);
+  });
   const logout = () => {
     queryClient.clear();
     clearSession();
@@ -210,6 +220,9 @@ function App({ socket }) {
     authMutation.reset();
   };
   const messageLoadError = messagesQuery.error?.message;
+  const sendError = sendMutation.error?.status
+    ? sendMutation.error.message
+    : 'Проверьте подключение и попробуйте ещё раз';
   const channelLoadError = channelsQuery.error?.message;
 
   return (
@@ -277,7 +290,7 @@ function App({ socket }) {
           <div className="messages-content">
             {activeChannel && <div className="channel-welcome"><div className="welcome-hash"><IconHash size={22} /></div><h2>Вы в канале «{activeChannel.name}»</h2><p>Здесь начинается ваше общение с командой.</p><button onClick={() => setProfileOpen(true)}><IconUsers size={15} /> Посмотреть участников</button></div>}
             <div className="date-divider"><span>Сообщения</span></div>
-            {messagesQuery.isLoading ? <div className="loading-state"><Loader size="sm" color="violet" /><Text c="dimmed" size="sm">Загружаем сообщения…</Text></div> : messageLoadError ? <div className="empty-search"><strong>Не удалось загрузить сообщения</strong><span>{messageLoadError}</span></div> : visibleMessages.length ? visibleMessages.map((message, index) => {
+            {messagesQuery.isLoading ? <div className="loading-state"><Loader size="sm" color="violet" /><Text c="dimmed" size="sm">Загружаем сообщения…</Text></div> : messageLoadError && !messagesQuery.data ? <div className="empty-search"><strong>Не удалось загрузить сообщения</strong><span>{messageLoadError}</span></div> : visibleMessages.length ? visibleMessages.map((message, index) => {
               const person = people.find((item) => item.name === message.username) ?? currentUser;
               const previous = visibleMessages[index - 1];
               const grouped = previous?.username === message.username && new Date(getTime(message)) - new Date(getTime(previous)) < 5 * 60_000;
@@ -293,9 +306,9 @@ function App({ socket }) {
         <div className="composer-wrap">
           <form className="composer" onSubmit={submitMessage}>
             <div className="composer-toolbar"><Tooltip label="Жирный"><button type="button" aria-label="Жирный"><IconBold size={17} /></button></Tooltip><Tooltip label="Курсив"><button type="button" aria-label="Курсив"><IconItalic size={17} /></button></Tooltip><Tooltip label="Зачёркнутый"><button type="button" aria-label="Зачёркнутый"><IconStrikethrough size={17} /></button></Tooltip><span className="toolbar-separator" /><Tooltip label="Код"><button type="button" aria-label="Код"><IconCode size={17} /></button></Tooltip><span className="toolbar-separator" /><Tooltip label="Ссылка"><button type="button" aria-label="Вставить ссылку"><IconPaperclip size={17} /></button></Tooltip></div>
-            <Textarea className="message-input" variant="unstyled" placeholder={`Написать в #${activeChannel?.name ?? 'канал'}`} autosize minRows={1} maxRows={5} aria-label="Текст сообщения" disabled={!activeChannel} {...messageForm.getInputProps('text')} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); submitMessage(); } }} />
-            <div className="composer-footer"><div className="composer-tools"><Tooltip label="Прикрепить файл"><button type="button" aria-label="Прикрепить файл"><IconPlus size={19} /></button></Tooltip><Tooltip label="Эмодзи"><button type="button" aria-label="Добавить эмодзи"><IconMoodSmile size={19} /></button></Tooltip><button type="button" className="composer-tool-text">Aa</button><span className="toolbar-separator" /><button type="button" aria-label="Упоминание"><IconUsers size={18} /></button></div><div className="send-actions"><span>Enter — отправить</span><Menu position="top-end" shadow="md" width={170}><Menu.Target><button type="button" className="send-dropdown" aria-label="Настройки отправки"><IconChevronDown size={13} /></button></Menu.Target><Menu.Dropdown><Menu.Item>Отправлять по Enter</Menu.Item><Menu.Item>Отправлять по Ctrl+Enter</Menu.Item></Menu.Dropdown></Menu><button type="submit" className="send-button" disabled={sendMutation.isPending || !activeChannel || !messageForm.values.text.trim()} aria-label="Отправить сообщение"><IconSend size={17} /></button></div></div>
-            {sendMutation.error && <Text c="red" size="xs" mt={4}>{sendMutation.error.message}</Text>}
+            <Textarea className="message-input" variant="unstyled" placeholder={`Написать в #${activeChannel?.name ?? 'канал'}`} autosize minRows={1} maxRows={5} aria-label="Текст сообщения" disabled={!activeChannel || sendMutation.isPending} {...messageForm.getInputProps('text')} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); submitMessage(); } }} />
+            <div className="composer-footer"><div className="composer-tools"><Tooltip label="Прикрепить файл"><button type="button" aria-label="Прикрепить файл"><IconPlus size={19} /></button></Tooltip><Tooltip label="Эмодзи"><button type="button" aria-label="Добавить эмодзи"><IconMoodSmile size={19} /></button></Tooltip><button type="button" className="composer-tool-text">Aa</button><span className="toolbar-separator" /><button type="button" aria-label="Упоминание"><IconUsers size={18} /></button></div><div className="send-actions"><span role="status">{sendMutation.isPending ? 'Отправляем…' : 'Enter — отправить'}</span><Menu position="top-end" shadow="md" width={170}><Menu.Target><button type="button" className="send-dropdown" aria-label="Настройки отправки"><IconChevronDown size={13} /></button></Menu.Target><Menu.Dropdown><Menu.Item>Отправлять по Enter</Menu.Item><Menu.Item>Отправлять по Ctrl+Enter</Menu.Item></Menu.Dropdown></Menu><button type="submit" className="send-button" disabled={sendMutation.isPending || !activeChannel || !messageForm.values.text.trim()} aria-label="Отправить сообщение"><IconSend size={17} /></button></div></div>
+            {sendMutation.error && <Text c="red" size="xs" mt={4} role="alert">Не удалось подтвердить отправку. {sendError}</Text>}
           </form>
         </div>
       </section>
