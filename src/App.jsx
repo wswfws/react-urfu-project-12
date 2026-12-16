@@ -6,54 +6,39 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from '@mantine/form';
 import {
   ActionIcon,
+  Alert,
   Avatar,
   Badge,
+  Box,
   Button,
+  Center,
+  Divider,
+  Flex,
   Group,
   Loader,
   Menu,
   Modal,
+  Paper,
   ScrollArea,
   Stack,
   Text,
   Textarea,
   TextInput,
-  Tooltip,
+  ThemeIcon,
+  Title,
+  UnstyledButton,
 } from '@mantine/core';
-import {
-  IconBell,
-  IconBold,
-  IconChevronDown,
-  IconCirclePlus,
-  IconCode,
-  IconDots,
-  IconFileText,
-  IconHash,
-  IconHelpCircle,
-  IconInfoCircle,
-  IconItalic,
-  IconMenu2,
-  IconMoodSmile,
-  IconPaperclip,
-  IconPencil,
-  IconPlus,
-  IconSearch,
-  IconSend,
-  IconSettings,
-  IconStrikethrough,
-  IconUsers,
-  IconX,
-} from '@tabler/icons-react';
+import { IconDots, IconHash, IconMenu2, IconSearch, IconSend, IconSettings, IconX } from '@tabler/icons-react';
 import ChannelDialog from './ChannelDialog.jsx';
 import { getChannels, getMessages, sendMessage } from './chatData.js';
 import { useChatStore } from './store.js';
 
-const avatarColors = ['coral', 'blue', 'mint', 'lilac', 'amber'];
+const avatarColors = ['orange', 'blue', 'teal', 'violet', 'yellow'];
 const getInitials = (username) => username?.slice(0, 2).toLocaleUpperCase('ru') ?? '??';
 const getTime = (message) => message.createdAt ?? message.created_at ?? message.time ?? new Date().toISOString();
 
 function UserAvatar({ person, size = 38 }) {
-  return <Avatar className={`avatar avatar-${person.color}`} size={size} radius="md">{person.initials}</Avatar>;
+  return <Avatar color={person.color} style={{ flexShrink: 0 }} size={size} radius="md">{person.initials}</Avatar>;
 }
 
 function App({ socket }) {
@@ -181,107 +166,242 @@ function App({ socket }) {
   const channelLoadError = channelsQuery.error && requestErrorText(t, channelsQuery.error);
 
   return (
-    <main className="app-shell">
-      <aside className="workspace-rail" aria-label={t('workspace.list')}>
-        <Tooltip label={t('workspace.hexlet')} position="right"><button className="workspace-mark" aria-label={t('workspace.name')}>{t('common.brandMark')}</button></Tooltip>
-        <div className="rail-divider" />
-        <Tooltip label={t('workspace.add')} position="right"><button className="rail-add" aria-label={t('workspace.add')}><IconPlus size={19} /></button></Tooltip>
-        <div className="rail-bottom"><Tooltip label={t('common.help')} position="right"><button className="rail-icon" aria-label={t('common.help')}><IconHelpCircle size={20} /></button></Tooltip></div>
-      </aside>
+    <Flex component="main" pos="relative" flex={1} mih={0} bg="white" style={{ overflow: 'hidden' }}>
 
-      {isMobileNavOpen && <button className="mobile-nav-scrim" onClick={() => setMobileNavOpen(false)} aria-label={t('workspace.closeNavigation')} />}
-      <aside className={`sidebar ${isMobileNavOpen ? 'sidebar-open' : ''}`}>
-        <button className="workspace-title"><span className="workspace-title-text">{t('workspace.team')}</span><IconChevronDown size={16} /></button>
-        <div className="sidebar-scroll">
-          <button className="sidebar-row"><IconPencil size={17} /><span>{t('workspace.drafts')}</span></button>
-          <button className="sidebar-row"><IconBell size={17} /><span>{t('workspace.activity')}</span></button>
-          <button className="sidebar-row"><IconFileText size={17} /><span>{t('workspace.later')}</span></button>
+      {isMobileNavOpen && (
+        <UnstyledButton
+          hiddenFrom="sm"
+          pos="absolute"
+          style={{ inset: 0, zIndex: 2 }}
+          bg="rgba(22, 15, 24, 0.55)"
+          onClick={() => setMobileNavOpen(false)}
+          aria-label={t('workspace.closeNavigation')}
+        />
+      )}
+      <Stack
+        component="aside"
+        aria-label={t('channels.list')}
+        gap={0}
+        w={{ base: 240, sm: 220, md: 255 }}
+        h="100%"
+        pos={{ base: 'absolute', sm: 'relative' }}
+        display={{ base: isMobileNavOpen ? 'flex' : 'none', sm: 'flex' }}
+        bg="workspace.8"
+        c="white"
+        style={{ zIndex: 3, flexShrink: 0 }}
+      >
+        <Group h={62} px="md" justify="space-between" wrap="nowrap" style={{ flexShrink: 0 }}>
+          <Text fw={700} truncate>{t('workspace.team')}</Text>
+          <ActionIcon
+            hiddenFrom="sm"
+            variant="subtle"
+            color="gray.2"
+            aria-label={t('workspace.closeNavigation')}
+            onClick={() => setMobileNavOpen(false)}
+          >
+            <IconX size={18} />
+          </ActionIcon>
+        </Group>
+        <Divider color="workspace.6" />
+        <ScrollArea flex={1} mih={0} px="xs" py="md" type="auto">
+          <Group justify="space-between" mb="xs" px="xs">
+            <Text size="sm" fw={600} c="workspace.0">{t('channels.list')}</Text>
+            <ActionIcon
+              variant="subtle"
+              color="gray.2"
+              onClick={() => setChannelDialog({ kind: 'create' })}
+              title={t('channels.createTitle')}
+            >
+              {t('channels.addSymbol')}
+            </ActionIcon>
+          </Group>
+          <Stack gap={2}>
+            {channelsQuery.isLoading && <Loader size="xs" color="gray.2" mx="xs" />}
+            {channels.map((channel) => {
+              const selected = activeChannel?.id === channel.id;
+              return (
+                <Group key={channel.id} gap={2} wrap="nowrap">
+                  <Button
+                    size="compact-sm"
+                    px="xs"
+                    miw={0}
+                    flex={1}
+                    justify="flex-start"
+                    variant={selected ? 'filled' : 'subtle'}
+                    color={selected ? 'blue.8' : 'gray.2'}
+                    aria-current={selected ? 'true' : undefined}
+                    onClick={() => selectChannel(channel.id)}
+                  >
+                    <Text component="span" size="sm" truncate title={channel.name}># {channel.name}</Text>
+                  </Button>
+                  {channel.removable && (
+                    <Menu position="bottom-end" shadow="md">
+                      <Menu.Target>
+                        <ActionIcon
+                          variant="subtle"
+                          color="gray.2"
+                          aria-label={t('channels.manage')}
+                          title={channel.name}
+                          style={{ flexShrink: 0 }}
+                        >
+                          <IconDots size={17} />
+                        </ActionIcon>
+                      </Menu.Target>
+                      <Menu.Dropdown>
+                        <Menu.Item onClick={() => setChannelDialog({ kind: 'rename', id: channel.id })}>
+                          {t('channels.rename')}
+                        </Menu.Item>
+                        <Menu.Item color="red" onClick={() => setChannelDialog({ kind: 'remove', id: channel.id })}>
+                          {t('channels.remove')}
+                        </Menu.Item>
+                      </Menu.Dropdown>
+                    </Menu>
+                  )}
+                </Group>
+              );
+            })}
+          </Stack>
+          {channelLoadError && <Text c="red.2" size="xs" p="xs">{channelLoadError}</Text>}
+        </ScrollArea>
+        <Divider color="workspace.6" />
+        <UnstyledButton
+          onClick={() => setProfileOpen(true)}
+          bg="workspace.9"
+          c="white"
+          px="sm"
+          py="xs"
+          style={{ flexShrink: 0 }}
+        >
+          <Group gap="xs" wrap="nowrap">
+            <UserAvatar person={currentUser} size={36} />
+            <Stack gap={2} flex={1} miw={0}>
+              <Text size="sm" fw={600} truncate>{username}</Text>
+              <Text size="xs" c="workspace.0">{socketConnected ? t('profile.online') : t('profile.reconnecting')}</Text>
+            </Stack>
+            <IconDots size={19} />
+          </Group>
+        </UnstyledButton>
+      </Stack>
 
-          <div className="sidebar-section">
-            <div className="section-heading"><span>{t('channels.list')}</span><button onClick={() => setChannelDialog({ kind: 'create' })} title={t('channels.createTitle')}><Text component="span" size="lg" lh={1}>{t('channels.addSymbol')}</Text></button></div>
-            {channelsQuery.isLoading ? <Loader size="xs" color="gray" /> : channels.map((channel) => (
-              <Group key={channel.id} gap={2} wrap="nowrap">
-                <button type="button" className={`channel-link ${activeChannel?.id === channel.id ? 'channel-link-active' : ''}`} style={{ minWidth: 0, flex: 1 }} aria-current={activeChannel?.id === channel.id ? 'true' : undefined} onClick={() => selectChannel(channel.id)}>
-                  <span className="channel-name" title={channel.name}># {channel.name}</span>
-                </button>
-                {channel.removable && (
-                  <Menu position="bottom-end" shadow="md">
-                    <Menu.Target>
-                      <ActionIcon variant="subtle" color="gray.2" aria-label={t('channels.manage')} title={channel.name} style={{ flexShrink: 0 }}>
-                        <IconDots size={17} />
-                      </ActionIcon>
-                    </Menu.Target>
-                    <Menu.Dropdown>
-                      <Menu.Item onClick={() => setChannelDialog({ kind: 'rename', id: channel.id })}>{t('channels.rename')}</Menu.Item>
-                      <Menu.Item color="red" onClick={() => setChannelDialog({ kind: 'remove', id: channel.id })}>{t('channels.remove')}</Menu.Item>
-                    </Menu.Dropdown>
-                  </Menu>
-                )}
-              </Group>
-            ))}
-            {channelLoadError && <Text className="sidebar-error" size="xs">{channelLoadError}</Text>}
-            <button className="sidebar-row add-channel" onClick={() => setChannelDialog({ kind: 'create' })}><IconCirclePlus size={17} /><span>{t('channels.add')}</span></button>
-          </div>
+      <Stack component="section" flex={1} miw={0} mih={0} gap={0}>
+        <Group component="header" h={62} px={{ base: 'xs', sm: 'md' }} wrap="nowrap"
+          gap="xs" style={{ flexShrink: 0 }}>
+          <ActionIcon hiddenFrom="sm" variant="subtle" onClick={() => setMobileNavOpen(true)}
+            aria-label={t('channels.open')} aria-expanded={isMobileNavOpen}>
+            <IconMenu2 size={20} />
+          </ActionIcon>
+          <Box flex={1} miw={0}>
+            <Title order={1} size="h5" lineClamp={1} title={activeChannel?.name}>
+              {activeChannel?.name ?? t(channelsQuery.isLoading ? 'channels.loading' : 'channels.empty')}
+            </Title>
+            {activeChannel && <Text size="xs" c="dimmed" truncate>{t('channels.teamChannel')}</Text>}
+          </Box>
+          <TextInput
+            size="xs"
+            w={{ base: '8rem', sm: '13rem' }}
+            value={search}
+            onChange={(event) => setSearch(event.currentTarget.value)}
+            placeholder={t('channels.search')}
+            aria-label={t('channels.search')}
+            leftSection={<IconSearch size={15} />}
+            rightSection={search && (
+              <ActionIcon size="xs" variant="subtle" onClick={() => setSearch('')} aria-label={t('channels.clearSearch')}>
+                <IconX size={14} />
+              </ActionIcon>
+            )}
+          />
+        </Group>
+        <Divider />
 
-          <div className="sidebar-section people-section">
-            <div className="section-heading"><span>{t('workspace.directMessages')}</span><button aria-label={t('messages.new')}><IconPlus size={16} /></button></div>
-            {people.slice(0, 5).map((person) => (
-              <button key={person.name} className="person-link" onClick={() => setProfileOpen(true)}>
-                <span className={`presence presence-${person.color}`}><UserAvatar person={person} size={22} /></span>
-                <span>{person.name}</span>
-                {person.name === username && <span className="you-label">{t('workspace.you')}</span>}
-              </button>
-            ))}
-            <button className="sidebar-row add-channel"><IconPlus size={17} /><span>{t('workspace.addColleagues')}</span></button>
-          </div>
-        </div>
-        <button className="profile-bar" onClick={() => setProfileOpen(true)}>
-          <span className="profile-avatar-wrap"><UserAvatar person={currentUser} size={36} /><span className="online-dot" /></span>
-          <span className="profile-copy"><strong>{username}</strong><small>{socketConnected ? t('profile.online') : t('profile.reconnecting')}</small></span>
-          <IconDots size={19} />
-        </button>
-      </aside>
-
-      <section className="chat-panel">
-        <header className="chat-header">
-          <button className="mobile-nav-button" onClick={() => setMobileNavOpen(true)} aria-label={t('channels.open')}><IconMenu2 size={20} /></button>
-          <div className="channel-heading">
-            {activeChannel ? <><div className="channel-heading-title"><IconHash size={20} /><h1 style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={activeChannel.name}>{activeChannel.name}</h1><IconChevronDown size={15} className="heading-chevron" /></div><p>{t('channels.teamChannel')}</p></> : <h1>{channelsQuery.isLoading ? t('channels.loading') : t('channels.empty')}</h1>}
-          </div>
-          <div className="header-actions">
-            <button className="member-button" aria-label={t('channels.members')}><IconUsers size={18} /><span>{people.length}</span></button>
-            <span className="header-divider" />
-            <label className="search-box"><IconSearch size={17} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t('channels.search')} aria-label={t('channels.search')} />{search && <button type="button" onClick={() => setSearch('')} aria-label={t('channels.clearSearch')}><IconX size={15} /></button>}</label>
-            <Tooltip label={t('common.help')}><button className="header-help" aria-label={t('common.help')}><IconInfoCircle size={20} /></button></Tooltip>
-          </div>
-        </header>
-
-        <ScrollArea className="messages-scroll" type="auto" offsetScrollbars>
-          <div className="messages-content">
-            {activeChannel && <div className="channel-welcome"><div className="welcome-hash"><IconHash size={22} /></div><h2>{t('channels.welcome', { name: activeChannel.name })}</h2><p>{t('channels.welcomeHint')}</p><button onClick={() => setProfileOpen(true)}><IconUsers size={15} /> {t('channels.showMembers')}</button></div>}
-            <div className="date-divider"><span>{t('messages.list')}</span></div>
-            {messagesQuery.isLoading ? <div className="loading-state"><Loader size="sm" color="violet" /><Text c="dimmed" size="sm">{t('messages.loading')}</Text></div> : messageLoadError && !messagesQuery.data ? <div className="empty-search"><strong>{t('messages.loadFailed')}</strong><span>{messageLoadError}</span></div> : visibleMessages.length ? visibleMessages.map((message, index) => {
-              const person = people.find((item) => item.name === message.username) ?? currentUser;
-              const previous = visibleMessages[index - 1];
-              const grouped = previous?.username === message.username && new Date(getTime(message)) - new Date(getTime(previous)) < 5 * 60_000;
-              return <article className={`message-row ${grouped ? 'message-grouped' : ''}`} key={message.id}>
-                {grouped ? <span className="group-time">{formatTime(getTime(message))}</span> : <UserAvatar person={person} size={38} />}
-                <div className="message-body">{!grouped && <div className="message-meta"><strong>{message.username}</strong><time>{formatTime(getTime(message))}</time></div>}<p>{message.body}</p></div>
-                <div className="message-hover-actions"><button aria-label={t('messages.addReaction')}><IconMoodSmile size={17} /></button><button aria-label={t('messages.reply')}><IconPencil size={16} /></button><button aria-label={t('messages.more')}><IconDots size={17} /></button></div>
-              </article>;
-            }) : <div className="empty-search"><strong>{search ? t('messages.noResult') : t('messages.none')}</strong><span>{search ? t('messages.trySearch') : t('messages.first')}</span></div>}
-          </div>
+        <ScrollArea flex={1} mih={0} type="auto" offsetScrollbars>
+          <Stack maw={1050} mx="auto" px={{ base: 'sm', sm: 'xl' }} py="lg" gap="sm">
+            {activeChannel && (
+              <Stack gap="xs" py="sm">
+                <ThemeIcon size="xl" variant="light"><IconHash size={22} /></ThemeIcon>
+                <Title order={2} size="h3" style={{ overflowWrap: 'anywhere' }}>
+                  {t('channels.welcome', { name: activeChannel.name })}
+                </Title>
+                <Text size="sm" c="dimmed">{t('channels.welcomeHint')}</Text>
+              </Stack>
+            )}
+            <Divider label={t('messages.list')} labelPosition="center" />
+            {messagesQuery.isLoading && (
+              <Center mih={140}>
+                <Stack align="center" gap="xs">
+                  <Loader size="sm" />
+                  <Text c="dimmed" size="sm">{t('messages.loading')}</Text>
+                </Stack>
+              </Center>
+            )}
+            {messageLoadError && !messagesQuery.data && (
+              <Alert color="red" title={t('messages.loadFailed')}>{messageLoadError}</Alert>
+            )}
+            {!messagesQuery.isLoading && (!messageLoadError || messagesQuery.data) && (
+              visibleMessages.length > 0 ? visibleMessages.map((message) => {
+                const person = people.find((item) => item.name === message.username) ?? currentUser;
+                const time = getTime(message);
+                return (
+                  <Group component="article" key={message.id} align="flex-start" wrap="nowrap" gap="sm">
+                    <UserAvatar person={person} />
+                    <Stack flex={1} miw={0} gap={2}>
+                      <Group gap="xs" align="baseline">
+                        <Text size="sm" fw={700} truncate>{message.username}</Text>
+                        <Text component="time" size="xs" c="dimmed">{formatTime(time)}</Text>
+                      </Group>
+                      <Text size="sm" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{message.body}</Text>
+                    </Stack>
+                  </Group>
+                );
+              }) : (
+                <Stack align="center" justify="center" mih={140} gap="xs" ta="center">
+                  <Text fw={600} size="sm">{search ? t('messages.noResult') : t('messages.none')}</Text>
+                  <Text c="dimmed" size="sm">{search ? t('messages.trySearch') : t('messages.first')}</Text>
+                </Stack>
+              )
+            )}
+          </Stack>
         </ScrollArea>
 
-        <div className="composer-wrap">
-          <form className="composer" onSubmit={submitMessage}>
-            <div className="composer-toolbar"><Tooltip label={t('messages.bold')}><button type="button" aria-label={t('messages.bold')}><IconBold size={17} /></button></Tooltip><Tooltip label={t('messages.italic')}><button type="button" aria-label={t('messages.italic')}><IconItalic size={17} /></button></Tooltip><Tooltip label={t('messages.strikethrough')}><button type="button" aria-label={t('messages.strikethrough')}><IconStrikethrough size={17} /></button></Tooltip><span className="toolbar-separator" /><Tooltip label={t('messages.code')}><button type="button" aria-label={t('messages.code')}><IconCode size={17} /></button></Tooltip><span className="toolbar-separator" /><Tooltip label={t('messages.link')}><button type="button" aria-label={t('messages.insertLink')}><IconPaperclip size={17} /></button></Tooltip></div>
-            <Textarea className="message-input" variant="unstyled" placeholder={t('messages.placeholder', { name: activeChannel?.name ?? t('messages.noChannel') })} autosize minRows={1} maxRows={5} aria-label={t('messages.text')} disabled={!activeChannel || sendMutation.isPending} {...messageForm.getInputProps('text')} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); submitMessage(); } }} />
-            <div className="composer-footer"><div className="composer-tools"><Tooltip label={t('messages.attach')}><button type="button" aria-label={t('messages.attach')}><IconPlus size={19} /></button></Tooltip><Tooltip label={t('messages.emoji')}><button type="button" aria-label={t('messages.addEmoji')}><IconMoodSmile size={19} /></button></Tooltip><button type="button" className="composer-tool-text">{t('messages.format')}</button><span className="toolbar-separator" /><button type="button" aria-label={t('messages.mention')}><IconUsers size={18} /></button></div><div className="send-actions"><span role="status">{sendMutation.isPending ? t('messages.sending') : t('messages.submitHint')}</span><Menu position="top-end" shadow="md" width={170}><Menu.Target><button type="button" className="send-dropdown" aria-label={t('messages.sendSettings')}><IconChevronDown size={13} /></button></Menu.Target><Menu.Dropdown><Menu.Item>{t('messages.sendEnter')}</Menu.Item><Menu.Item>{t('messages.sendCtrlEnter')}</Menu.Item></Menu.Dropdown></Menu><button type="submit" className="send-button" disabled={sendMutation.isPending || !activeChannel || !messageForm.values.text.trim()} aria-label={t('messages.send')}><IconSend size={15} aria-hidden="true" />{t('messages.send')}</button></div></div>
-            {sendMutation.error && <Text c="red" size="xs" mt={4} role="alert">{t('messages.sendFailed', { reason: requestErrorText(t, sendMutation.error) })}</Text>}
-          </form>
-        </div>
-      </section>
+        <Box px={{ base: 'sm', sm: 'xl' }} pb="md" pt="xs" style={{ flexShrink: 0 }}>
+          <Paper component="form" maw={1050} mx="auto" withBorder radius="md" p="xs" onSubmit={submitMessage}>
+            <Textarea
+              variant="unstyled"
+              placeholder={t('messages.placeholder', { name: activeChannel?.name ?? t('messages.noChannel') })}
+              autosize
+              minRows={1}
+              maxRows={5}
+              aria-label={t('messages.text')}
+              disabled={!activeChannel || sendMutation.isPending}
+              {...messageForm.getInputProps('text')}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && !event.shiftKey) {
+                  event.preventDefault();
+                  submitMessage();
+                }
+              }}
+            />
+            <Group justify="space-between" wrap="nowrap" gap="xs">
+              <Text size="xs" c="dimmed" role="status">
+                {sendMutation.isPending ? t('messages.sending') : t('messages.submitHint')}
+              </Text>
+              <Button
+                type="submit"
+                size="compact-sm"
+                color="teal.8"
+                leftSection={<IconSend size={15} aria-hidden="true" />}
+                disabled={sendMutation.isPending || !activeChannel || !messageForm.values.text.trim()}
+              >
+                {t('messages.send')}
+              </Button>
+            </Group>
+            {sendMutation.error && (
+              <Text c="red" size="xs" mt={4} role="alert">
+                {t('messages.sendFailed', { reason: requestErrorText(t, sendMutation.error) })}
+              </Text>
+            )}
+          </Paper>
+        </Box>
+      </Stack>
 
       {channelDialog && (
         <ChannelDialog
@@ -296,9 +416,9 @@ function App({ socket }) {
       )}
 
       <Modal closeButtonProps={{ 'aria-label': t('common.close') }} opened={isProfileOpen} onClose={() => setProfileOpen(false)} title={t('profile.title')} centered radius="lg" size="sm">
-        <Stack align="center" gap="sm" py="sm"><div className="profile-modal-avatar"><UserAvatar person={currentUser} size={72} /><span className="online-dot" /></div><Text fw={700} size="lg">{username}</Text><Badge color={socketConnected ? 'green' : 'gray'} variant="light" radius="xl">{socketConnected ? t('profile.online') : t('profile.offline')}</Badge><Button variant="light" fullWidth leftSection={<IconSettings size={17} />} onClick={logout}>{t('profile.logout')}</Button></Stack>
+        <Stack align="center" gap="sm" py="sm"><UserAvatar person={currentUser} size={72} /><Text fw={700} size="lg">{username}</Text><Badge color={socketConnected ? 'green' : 'gray'} variant="light" radius="xl">{socketConnected ? t('profile.online') : t('profile.offline')}</Badge><Button variant="light" fullWidth leftSection={<IconSettings size={17} />} onClick={logout}>{t('profile.logout')}</Button></Stack>
       </Modal>
-    </main>
+    </Flex>
   );
 }
 

@@ -1,5 +1,8 @@
 # Hexlet Chat
 
+[![Hexlet check](https://github.com/wswfws/react-urfu-project-12/actions/workflows/hexlet-check.yml/badge.svg)](https://github.com/wswfws/react-urfu-project-12/actions/workflows/hexlet-check.yml)
+[![Lint](https://github.com/wswfws/react-urfu-project-12/actions/workflows/lint.yml/badge.svg)](https://github.com/wswfws/react-urfu-project-12/actions/workflows/lint.yml)
+
 [Открыть Hexlet Chat на Render](https://react-urfu-project-12-dqte.onrender.com/)
 
 Учебный чат на React с сервером `@hexlet/chat-server`, REST API и Socket.IO.
@@ -18,6 +21,10 @@ make develop
 ```
 
 Откройте `http://localhost:5002`. Vite обслуживает клиент и проксирует REST API и Socket.IO на сервер `http://localhost:5001`.
+
+## Проверка кода
+
+Запустите `npm run lint` из корня проекта. Workflow Hexlet запускает официальные тесты на этапе ревью.
 
 ## Production
 

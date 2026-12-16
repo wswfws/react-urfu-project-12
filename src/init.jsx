@@ -7,16 +7,18 @@ import { BrowserRouter, Link, Outlet, Route, Routes, useNavigate } from 'react-r
 import { QueryCache, QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import '@mantine/core/styles.css';
 import '@mantine/notifications/styles.css';
-import './styles.css';
 import App from './App.jsx';
 import AuthPage from './AuthPage.jsx';
 import { AppStoresContext, createChatStore, useChatStore, useNotificationStore } from './store.js';
+
+const headerHeight = 48;
 
 const theme = createTheme({
   primaryColor: 'violet',
   fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
   defaultRadius: 'md',
   colors: {
+    workspace: ['#f8edf8', '#ecdaed', '#debcdf', '#c796c9', '#ab6bac', '#8a478b', '#6c316e', '#5a245a', '#4a154b', '#3f1140'],
     violet: ['#f5eff8', '#e9def0', '#d6c2e2', '#c1a4d2', '#aa82c0', '#9469ac', '#805694', '#6c467d', '#593a67', '#472e51'],
   },
 });
@@ -69,20 +71,20 @@ function SiteLayout() {
   };
 
   return (
-    <div className="site-layout">
-      <Group component="header" justify="space-between" px="md" py="xs" bg="white" style={{ borderBottom: '1px solid var(--line)' }}>
+    <Stack h="100dvh" gap={0}>
+      <Group component="header" h={headerHeight} justify="space-between" px="md" bg="white" style={{ flexShrink: 0, borderBottom: '1px solid var(--mantine-color-gray-3)' }}>
         <Anchor component={Link} to="/" fw={700} underline="hover">{t('common.brand')}</Anchor>
         {token && <Button onClick={logout} variant="light" size="compact-sm">{t('common.logout')}</Button>}
       </Group>
       <Outlet context={logout} />
-    </div>
+    </Stack>
   );
 }
 
 function NotFound() {
   const { t } = useTranslation();
   return (
-    <Stack component="main" align="center" justify="center" style={{ overflowY: 'auto' }} p="md">
+    <Stack component="main" flex={1} mih={0} align="center" justify="center" style={{ overflowY: 'auto' }} p="md">
       <Title order={1}>{t('site.notFound')}</Title>
       <Text c="dimmed">{t('site.notFoundHint')}</Text>
       <Button component={Link} to="/">{t('common.home')}</Button>
@@ -121,7 +123,7 @@ const init = async (socket) => {
     <AppStoresContext.Provider value={stores}>
       <MantineProvider theme={theme}>
         <I18nextProvider i18n={i18n}>
-          <Notifications store={stores.notifications} position="top-right" classNames={{ root: 'site-notifications' }} />
+          <Notifications store={stores.notifications} position="top-right" mt={headerHeight} styles={{ root: { pointerEvents: 'none' }, notification: { pointerEvents: 'auto' } }} />
           <NetworkNotifications />
           <QueryClientProvider client={queryClient}>
             <BrowserRouter>

@@ -1,4 +1,4 @@
-import { Button, PasswordInput, Text, TextInput, Title } from '@mantine/core';
+import { Button, Flex, Paper, PasswordInput, Stack, Text, TextInput, ThemeIcon, Title } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate } from 'react-router';
@@ -61,21 +61,23 @@ export default function AuthPage({ isSignUp = false }) {
   });
 
   return (
-    <main className="auth-screen">
-      <form className="auth-card" onSubmit={submit}>
-        <div className="auth-logo" aria-hidden="true">{t('common.brandMark')}</div>
-        <Title order={1} size="h3" ta="center">{isSignUp ? t('auth.signupTitle') : t('auth.loginTitle')}</Title>
-        <TextInput label={t(isSignUp ? 'auth.username' : 'auth.nickname')} autoComplete="username" autoFocus aria-required="true" disabled={mutation.isPending} {...form.getInputProps('username')} />
-        <PasswordInput visibilityToggleButtonProps={{ 'aria-label': t('common.togglePassword') }} label={t('auth.password')} autoComplete={isSignUp ? 'new-password' : 'current-password'} aria-required="true" disabled={mutation.isPending} {...form.getInputProps('password')} />
-        {isSignUp && (
-          <PasswordInput visibilityToggleButtonProps={{ 'aria-label': t('common.togglePassword') }} label={t('auth.confirmation')} autoComplete="new-password" aria-required="true" disabled={mutation.isPending} {...form.getInputProps('confirmation')} />
-        )}
-        {formError && <Text c="red" size="sm" role="alert">{formError}</Text>}
-        <Button type="submit" fullWidth loading={mutation.isPending}>{isSignUp ? t('auth.signup') : t('auth.login')}</Button>
-        <Button component={Link} to={isSignUp ? '/login' : '/signup'} variant="subtle">
-          {isSignUp ? t('auth.loginLink') : t('auth.signupTitle')}
-        </Button>
-      </form>
-    </main>
+    <Flex component="main" direction="column" align="center" flex={1} mih={0} p="md" bg="gray.0" style={{ overflowY: 'auto' }}>
+      <Paper component="form" onSubmit={submit} shadow="sm" withBorder radius="lg" p={{ base: 'lg', sm: 'xl' }} w="100%" maw={390} my="auto">
+        <Stack gap="md">
+          <ThemeIcon size={46} radius="lg" mx="auto" aria-hidden="true">{t('common.brandMark')}</ThemeIcon>
+          <Title order={1} size="h3" ta="center">{isSignUp ? t('auth.signupTitle') : t('auth.loginTitle')}</Title>
+          <TextInput label={t(isSignUp ? 'auth.username' : 'auth.nickname')} autoComplete="username" autoFocus aria-required="true" disabled={mutation.isPending} {...form.getInputProps('username')} />
+          <PasswordInput visibilityToggleButtonProps={{ 'aria-label': t('common.togglePassword') }} label={t('auth.password')} autoComplete={isSignUp ? 'new-password' : 'current-password'} aria-required="true" disabled={mutation.isPending} {...form.getInputProps('password')} />
+          {isSignUp && (
+            <PasswordInput visibilityToggleButtonProps={{ 'aria-label': t('common.togglePassword') }} label={t('auth.confirmation')} autoComplete="new-password" aria-required="true" disabled={mutation.isPending} {...form.getInputProps('confirmation')} />
+          )}
+          {formError && <Text c="red" size="sm" role="alert">{formError}</Text>}
+          <Button type="submit" fullWidth loading={mutation.isPending}>{isSignUp ? t('auth.signup') : t('auth.login')}</Button>
+          <Button component={Link} to={isSignUp ? '/login' : '/signup'} variant="subtle">
+            {isSignUp ? t('auth.loginLink') : t('auth.signupTitle')}
+          </Button>
+        </Stack>
+      </Paper>
+    </Flex>
   );
 }
