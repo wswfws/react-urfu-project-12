@@ -1,9 +1,11 @@
-import { Button, MantineProvider, Stack, Text, Title, createTheme } from '@mantine/core';
-import { BrowserRouter, Link, Route, Routes } from 'react-router';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Anchor, Button, Group, MantineProvider, Stack, Text, Title, createTheme } from '@mantine/core';
+import { BrowserRouter, Link, Outlet, Route, Routes, useNavigate } from 'react-router';
+import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import '@mantine/core/styles.css';
 import './styles.css';
 import App from './App.jsx';
+import AuthPage from './AuthPage.jsx';
+import { useChatStore } from './store.js';
 
 const theme = createTheme({
   primaryColor: 'violet',
@@ -14,9 +16,31 @@ const theme = createTheme({
   },
 });
 
+function SiteLayout() {
+  const token = useChatStore((state) => state.token);
+  const clearSession = useChatStore((state) => state.clearSession);
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const logout = () => {
+    clearSession();
+    queryClient.clear();
+    navigate('/login', { replace: true });
+  };
+
+  return (
+    <div className="site-layout">
+      <Group component="header" justify="space-between" px="md" py="xs" bg="white" style={{ borderBottom: '1px solid var(--line)' }}>
+        <Anchor component={Link} to="/" fw={700} underline="hover">Hexlet Chat</Anchor>
+        {token && <Button onClick={logout} variant="light" size="compact-sm">Выйти</Button>}
+      </Group>
+      <Outlet context={logout} />
+    </div>
+  );
+}
+
 function NotFound() {
   return (
-    <Stack component="main" align="center" justify="center" mih="100dvh" p="md">
+    <Stack component="main" align="center" justify="center" style={{ overflowY: 'auto' }} p="md">
       <Title order={1}>404 — Страница не найдена</Title>
       <Text c="dimmed">Проверьте адрес или вернитесь на главную.</Text>
       <Button component={Link} to="/">На главную</Button>
@@ -36,11 +60,12 @@ const init = async (socket) => {
       <QueryClientProvider client={queryClient}>
         <BrowserRouter>
           <Routes>
-            <Route element={<App socket={socket} />}>
-              <Route index element={null} />
-              <Route path="login" element={null} />
+            <Route element={<SiteLayout />}>
+              <Route index element={<App socket={socket} />} />
+              <Route path="login" element={<AuthPage key="login" />} />
+              <Route path="signup" element={<AuthPage key="signup" isSignUp />} />
+              <Route path="*" element={<NotFound />} />
             </Route>
-            <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>
       </QueryClientProvider>

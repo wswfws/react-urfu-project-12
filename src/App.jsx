@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Navigate, useMatch } from 'react-router';
+import { Navigate, useOutletContext } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from '@mantine/form';
 import {
@@ -11,7 +11,6 @@ import {
   Loader,
   Menu,
   Modal,
-  PasswordInput,
   ScrollArea,
   Stack,
   Text,
@@ -44,7 +43,7 @@ import {
   IconX,
 } from '@tabler/icons-react';
 import ChannelDialog from './ChannelDialog.jsx';
-import { getChannels, getMessages, logIn, sendMessage, signUp } from './chatData.js';
+import { getChannels, getMessages, sendMessage } from './chatData.js';
 import { useChatStore } from './store.js';
 
 const avatarColors = ['coral', 'blue', 'mint', 'lilac', 'amber'];
@@ -56,39 +55,13 @@ function UserAvatar({ person, size = 38 }) {
   return <Avatar className={`avatar avatar-${person.color}`} size={size} radius="md">{person.initials}</Avatar>;
 }
 
-function AuthScreen({ form, isSignUp, setIsSignUp, mutation }) {
-  const submit = form.onSubmit(({ username, password }) => mutation.mutate({ username: username.trim(), password }));
-
-  const errorMessage = !isSignUp && mutation.error?.status === 401
-    ? 'Неверное имя пользователя или пароль'
-    : mutation.error?.message;
-
-  return (
-    <main className="auth-screen">
-      <form className="auth-card" onSubmit={submit}>
-        <div className="auth-logo">h</div>
-        <Text fw={700} size="xl">Hexlet Chat</Text>
-        <Text size="sm" c="dimmed" ta="center">{isSignUp ? 'Создайте аккаунт, чтобы присоединиться к команде' : 'Войдите, чтобы продолжить общение'}</Text>
-        <TextInput label="Имя пользователя" autoComplete="username" autoFocus {...form.getInputProps('username')} />
-        <PasswordInput label="Пароль" autoComplete={isSignUp ? 'new-password' : 'current-password'} {...form.getInputProps('password')} />
-        {errorMessage && <Text c="red" size="sm" role="alert">{errorMessage}</Text>}
-        <Button type="submit" fullWidth loading={mutation.isPending}>{isSignUp ? 'Зарегистрироваться' : 'Войти'}</Button>
-        <Button type="button" variant="subtle" onClick={() => { setIsSignUp(!isSignUp); form.clearErrors(); mutation.reset(); }}>
-          {isSignUp ? 'Уже есть аккаунт? Войти' : 'Создать аккаунт'}
-        </Button>
-      </form>
-    </main>
-  );
-}
-
 function App({ socket }) {
-  const isLoginRoute = Boolean(useMatch('/login'));
+  const logout = useOutletContext();
   const queryClient = useQueryClient();
   const token = useChatStore((state) => state.token);
   const username = useChatStore((state) => state.username);
   const activeChannelId = useChatStore((state) => state.activeChannelId);
   const setActiveChannel = useChatStore((state) => state.setActiveChannel);
-  const setSession = useChatStore((state) => state.setSession);
   const clearSession = useChatStore((state) => state.clearSession);
   const [search, setSearch] = useState('');
   const channelDialog = useChatStore((state) => state.channelDialog);
@@ -96,26 +69,9 @@ function App({ socket }) {
   const isProfileOpen = useChatStore((state) => state.isProfileOpen);
   const setProfileOpen = useChatStore((state) => state.setProfileOpen);
   const [isMobileNavOpen, setMobileNavOpen] = useState(false);
-  const [isSignUp, setIsSignUp] = useState(false);
   const [socketConnected, setSocketConnected] = useState(Boolean(socket?.connected));
 
-  const authForm = useForm({
-    initialValues: { username: '', password: '' },
-    validate: {
-      username: (value) => (value.trim() ? null : 'Введите имя пользователя'),
-      password: (value) => (value ? null : 'Введите пароль'),
-    },
-  });
   const messageForm = useForm({ initialValues: { text: '' }, validate: { text: (value) => (value.trim() ? null : 'Напишите сообщение') } });
-
-  const authMutation = useMutation({
-    mutationFn: ({ username: nextUsername, password }) => (isSignUp ? signUp(nextUsername, password) : logIn(nextUsername, password)),
-    onSuccess: (session) => {
-      queryClient.clear();
-      setSession(session);
-      authForm.reset();
-    },
-  });
 
   const channelsQuery = useQuery({ queryKey: ['channels'], queryFn: () => getChannels(token), enabled: Boolean(token) });
   const messagesQuery = useQuery({ queryKey: ['messages'], queryFn: () => getMessages(token), enabled: Boolean(token) });
@@ -196,12 +152,7 @@ function App({ socket }) {
     return [...filtered].sort((left, right) => new Date(getTime(left)) - new Date(getTime(right)));
   }, [channelMessages, search]);
 
-  if (!token || !username) {
-    if (!isLoginRoute) return <Navigate to="/login" replace />;
-    return <AuthScreen form={authForm} isSignUp={isSignUp} setIsSignUp={setIsSignUp} mutation={authMutation} />;
-  }
-
-  if (isLoginRoute) return <Navigate to="/" replace />;
+  if (!token) return <Navigate to="/login" replace />;
 
   const selectChannel = (id) => {
     setActiveChannel(id);
@@ -211,13 +162,6 @@ function App({ socket }) {
   const submitMessage = messageForm.onSubmit(({ text }) => {
     if (activeChannel && !sendMutation.isPending) sendMutation.mutate(text);
   });
-  const logout = () => {
-    queryClient.clear();
-    clearSession();
-    setIsSignUp(false);
-    authForm.reset();
-    authMutation.reset();
-  };
   const messageLoadError = messagesQuery.error?.message;
   const sendError = sendMutation.error?.status
     ? sendMutation.error.message
