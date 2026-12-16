@@ -57,6 +57,10 @@ function UserAvatar({ person, size = 38 }) {
 function AuthScreen({ form, isSignUp, setIsSignUp, mutation }) {
   const submit = form.onSubmit(({ username, password }) => mutation.mutate({ username: username.trim(), password }));
 
+  const errorMessage = !isSignUp && mutation.error?.status === 401
+    ? 'Неверное имя пользователя или пароль'
+    : mutation.error?.message;
+
   return (
     <main className="auth-screen">
       <form className="auth-card" onSubmit={submit}>
@@ -65,9 +69,9 @@ function AuthScreen({ form, isSignUp, setIsSignUp, mutation }) {
         <Text size="sm" c="dimmed" ta="center">{isSignUp ? 'Создайте аккаунт, чтобы присоединиться к команде' : 'Войдите, чтобы продолжить общение'}</Text>
         <TextInput label="Имя пользователя" autoComplete="username" autoFocus {...form.getInputProps('username')} />
         <PasswordInput label="Пароль" autoComplete={isSignUp ? 'new-password' : 'current-password'} {...form.getInputProps('password')} />
-        {mutation.error && <Text c="red" size="sm" role="alert">{mutation.error.message}</Text>}
+        {errorMessage && <Text c="red" size="sm" role="alert">{errorMessage}</Text>}
         <Button type="submit" fullWidth loading={mutation.isPending}>{isSignUp ? 'Зарегистрироваться' : 'Войти'}</Button>
-        <Button type="button" variant="subtle" onClick={() => { setIsSignUp(!isSignUp); form.clearErrors(); }}>
+        <Button type="button" variant="subtle" onClick={() => { setIsSignUp(!isSignUp); form.clearErrors(); mutation.reset(); }}>
           {isSignUp ? 'Уже есть аккаунт? Войти' : 'Создать аккаунт'}
         </Button>
       </form>
