@@ -37,6 +37,16 @@ export const createChannel = (token, name) => request('/channels', {
   body: { name },
 });
 
+export const renameChannel = (token, id, name) => request(`/channels/${encodeURIComponent(id)}`, {
+  token,
+  method: 'PATCH',
+  body: { name },
+});
+export const removeChannel = (token, id) => request(`/channels/${encodeURIComponent(id)}`, {
+  token,
+  method: 'DELETE',
+});
+
 export const sendMessage = (token, { channelId, username, body }) => request('/messages', {
   token,
   method: 'POST',

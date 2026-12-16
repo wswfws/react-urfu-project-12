@@ -3,6 +3,7 @@ import { Navigate, useMatch } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from '@mantine/form';
 import {
+  ActionIcon,
   Avatar,
   Badge,
   Button,
@@ -42,7 +43,8 @@ import {
   IconUsers,
   IconX,
 } from '@tabler/icons-react';
-import { createChannel, getChannels, getMessages, logIn, sendMessage, signUp } from './chatData.js';
+import ChannelDialog from './ChannelDialog.jsx';
+import { getChannels, getMessages, logIn, sendMessage, signUp } from './chatData.js';
 import { useChatStore } from './store.js';
 
 const avatarColors = ['coral', 'blue', 'mint', 'lilac', 'amber'];
@@ -89,8 +91,8 @@ function App({ socket }) {
   const setSession = useChatStore((state) => state.setSession);
   const clearSession = useChatStore((state) => state.clearSession);
   const [search, setSearch] = useState('');
-  const isCreateOpen = useChatStore((state) => state.isCreateOpen);
-  const setCreateOpen = useChatStore((state) => state.setCreateOpen);
+  const channelDialog = useChatStore((state) => state.channelDialog);
+  const setChannelDialog = useChatStore((state) => state.setChannelDialog);
   const isProfileOpen = useChatStore((state) => state.isProfileOpen);
   const setProfileOpen = useChatStore((state) => state.setProfileOpen);
   const [isMobileNavOpen, setMobileNavOpen] = useState(false);
@@ -103,10 +105,6 @@ function App({ socket }) {
       username: (value) => (value.trim() ? null : 'Введите имя пользователя'),
       password: (value) => (value ? null : 'Введите пароль'),
     },
-  });
-  const createForm = useForm({
-    initialValues: { name: '' },
-    validate: { name: (value) => (value.trim().length < 2 ? 'Название должно содержать хотя бы 2 символа' : null) },
   });
   const messageForm = useForm({ initialValues: { text: '' }, validate: { text: (value) => (value.trim() ? null : 'Напишите сообщение') } });
 
@@ -135,6 +133,7 @@ function App({ socket }) {
   useEffect(() => {
     if (channels.length > 0 && !channels.some((channel) => channel.id === activeChannelId)) {
       setActiveChannel(defaultChannel.id);
+      setSearch('');
     }
   }, [activeChannelId, channels, defaultChannel, setActiveChannel]);
 
@@ -148,11 +147,16 @@ function App({ socket }) {
       refreshChannels();
       refreshMessages();
     };
-    const channelEvents = ['newChannel', 'renameChannel', 'removeChannel'];
+    const refreshAfterRemoval = () => {
+      refreshChannels();
+      refreshMessages();
+    };
+    const channelEvents = ['newChannel', 'renameChannel'];
     const messageEvents = ['newMessage', 'renameMessage', 'removeMessage'];
 
     channelEvents.forEach((eventName) => socket.on(eventName, refreshChannels));
     messageEvents.forEach((eventName) => socket.on(eventName, refreshMessages));
+    socket.on('removeChannel', refreshAfterRemoval);
     socket.on('connect', handleConnect);
     socket.on('disconnect', updateSocketStatus);
     socket.on('connect_error', updateSocketStatus);
@@ -161,6 +165,7 @@ function App({ socket }) {
     return () => {
       channelEvents.forEach((eventName) => socket.off(eventName, refreshChannels));
       messageEvents.forEach((eventName) => socket.off(eventName, refreshMessages));
+      socket.off('removeChannel', refreshAfterRemoval);
       socket.off('connect', handleConnect);
       socket.off('disconnect', updateSocketStatus);
       socket.off('connect_error', updateSocketStatus);
@@ -174,17 +179,6 @@ function App({ socket }) {
       clearSession();
     }
   }, [channelsQuery.error, messagesQuery.error, clearSession, queryClient]);
-
-  const createMutation = useMutation({
-    mutationFn: (name) => createChannel(token, name.trim()),
-    onSuccess: (channel) => {
-      queryClient.setQueryData(['channels'], (current = []) => [...current, channel]);
-      setActiveChannel(channel.id);
-      createForm.reset();
-      setCreateOpen(false);
-    },
-    onError: (error) => createForm.setFieldError('name', error.message),
-  });
 
   const sendMutation = useMutation({
     networkMode: 'always',
@@ -209,6 +203,11 @@ function App({ socket }) {
 
   if (isLoginRoute) return <Navigate to="/" replace />;
 
+  const selectChannel = (id) => {
+    setActiveChannel(id);
+    setSearch('');
+    setMobileNavOpen(false);
+  };
   const submitMessage = messageForm.onSubmit(({ text }) => {
     if (activeChannel && !sendMutation.isPending) sendMutation.mutate(text);
   });
@@ -243,14 +242,29 @@ function App({ socket }) {
           <button className="sidebar-row"><IconFileText size={17} /><span>Позже</span></button>
 
           <div className="sidebar-section">
-            <div className="section-heading"><span>Каналы</span><button onClick={() => setCreateOpen(true)} aria-label="Создать канал"><IconPlus size={16} /></button></div>
+            <div className="section-heading"><span>Каналы</span><button onClick={() => setChannelDialog({ kind: 'create' })} aria-label="Создать канал"><IconPlus size={16} /></button></div>
             {channelsQuery.isLoading ? <Loader size="xs" color="gray" /> : channels.map((channel) => (
-              <button key={channel.id} className={`channel-link ${activeChannel?.id === channel.id ? 'channel-link-active' : ''}`} onClick={() => { setActiveChannel(channel.id); setSearch(''); setMobileNavOpen(false); }}>
-                <IconHash size={17} stroke={1.8} /><span className="channel-name">{channel.name}</span>
-              </button>
+              <Group key={channel.id} gap={2} wrap="nowrap">
+                <button type="button" className={`channel-link ${activeChannel?.id === channel.id ? 'channel-link-active' : ''}`} style={{ minWidth: 0, flex: 1 }} aria-current={activeChannel?.id === channel.id ? 'true' : undefined} onClick={() => selectChannel(channel.id)}>
+                  <span className="channel-name" title={channel.name}># {channel.name}</span>
+                </button>
+                {channel.removable && (
+                  <Menu position="bottom-end" shadow="md">
+                    <Menu.Target>
+                      <ActionIcon variant="subtle" color="gray.2" aria-label={`Управление каналом ${channel.name}`} style={{ flexShrink: 0 }}>
+                        <IconDots size={17} />
+                      </ActionIcon>
+                    </Menu.Target>
+                    <Menu.Dropdown>
+                      <Menu.Item onClick={() => setChannelDialog({ kind: 'rename', id: channel.id })}>Переименовать</Menu.Item>
+                      <Menu.Item color="red" onClick={() => setChannelDialog({ kind: 'remove', id: channel.id })}>Удалить</Menu.Item>
+                    </Menu.Dropdown>
+                  </Menu>
+                )}
+              </Group>
             ))}
             {channelLoadError && <Text className="sidebar-error" size="xs">{channelLoadError}</Text>}
-            <button className="sidebar-row add-channel" onClick={() => setCreateOpen(true)}><IconCirclePlus size={17} /><span>Добавить каналы</span></button>
+            <button className="sidebar-row add-channel" onClick={() => setChannelDialog({ kind: 'create' })}><IconCirclePlus size={17} /><span>Добавить каналы</span></button>
           </div>
 
           <div className="sidebar-section people-section">
@@ -276,7 +290,7 @@ function App({ socket }) {
         <header className="chat-header">
           <button className="mobile-nav-button" onClick={() => setMobileNavOpen(true)} aria-label="Открыть каналы"><IconMenu2 size={20} /></button>
           <div className="channel-heading">
-            {activeChannel ? <><div className="channel-heading-title"><IconHash size={20} /><h1>{activeChannel.name}</h1><IconChevronDown size={15} className="heading-chevron" /></div><p>Канал команды Hexlet</p></> : <h1>{channelsQuery.isLoading ? 'Загрузка каналов…' : 'Создайте первый канал'}</h1>}
+            {activeChannel ? <><div className="channel-heading-title"><IconHash size={20} /><h1 style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={activeChannel.name}>{activeChannel.name}</h1><IconChevronDown size={15} className="heading-chevron" /></div><p>Канал команды Hexlet</p></> : <h1>{channelsQuery.isLoading ? 'Загрузка каналов…' : 'Создайте первый канал'}</h1>}
           </div>
           <div className="header-actions">
             <button className="member-button" aria-label="Участники канала"><IconUsers size={18} /><span>{people.length}</span></button>
@@ -313,9 +327,17 @@ function App({ socket }) {
         </div>
       </section>
 
-      <Modal opened={isCreateOpen} onClose={() => { setCreateOpen(false); createForm.reset(); }} title="Создать канал" centered radius="lg" size="md">
-        <form onSubmit={createForm.onSubmit(({ name }) => createMutation.mutate(name))}><Stack gap="md"><Text size="sm" c="dimmed">Каналы помогают объединить обсуждения по темам. Участники команды смогут присоединиться к каналу.</Text><TextInput label="Название" placeholder="например, команда-маркетинга" leftSection={<IconHash size={16} />} data-autofocus {...createForm.getInputProps('name')} />{createMutation.error && <Text c="red" size="sm">{createMutation.error.message}</Text>}<Group justify="flex-end" mt="xs"><Button variant="default" onClick={() => { setCreateOpen(false); createForm.reset(); }}>Отмена</Button><Button type="submit" loading={createMutation.isPending}>Создать</Button></Group></Stack></form>
-      </Modal>
+      {channelDialog && (
+        <ChannelDialog
+          key={`${channelDialog.kind}-${channelDialog.id ?? ''}`}
+          kind={channelDialog.kind}
+          channel={channels.find((channel) => channel.id === channelDialog.id)}
+          channels={channels}
+          token={token}
+          onClose={() => setChannelDialog(null)}
+          onCreated={selectChannel}
+        />
+      )}
 
       <Modal opened={isProfileOpen} onClose={() => setProfileOpen(false)} title="Ваш профиль" centered radius="lg" size="sm">
         <Stack align="center" gap="sm" py="sm"><div className="profile-modal-avatar"><UserAvatar person={currentUser} size={72} /><span className="online-dot" /></div><Text fw={700} size="lg">{username}</Text><Badge color={socketConnected ? 'green' : 'gray'} variant="light" radius="xl">{socketConnected ? 'В сети' : 'Нет соединения'}</Badge><Button variant="light" fullWidth leftSection={<IconSettings size={17} />} onClick={logout}>Выйти из аккаунта</Button></Stack>
