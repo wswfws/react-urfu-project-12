@@ -2,10 +2,13 @@ import { Button, PasswordInput, Text, TextInput, Title } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate } from 'react-router';
+import { useTranslation } from 'react-i18next';
+import { requestErrorText } from './i18n.js';
 import { logIn, signUp } from './chatData.js';
 import { useChatStore } from './store.js';
 
 export default function AuthPage({ isSignUp = false }) {
+  const { t } = useTranslation();
   const token = useChatStore((state) => state.token);
   const setSession = useChatStore((state) => state.setSession);
   const queryClient = useQueryClient();
@@ -14,19 +17,19 @@ export default function AuthPage({ isSignUp = false }) {
     validate: {
       username: (value) => {
         const name = value.trim();
-        if (!name) return 'Введите имя пользователя';
-        if (isSignUp && (name.length < 3 || name.length > 20)) return 'Введите от 3 до 20 символов';
+        if (!name) return t('auth.usernameRequired');
+        if (isSignUp && (name.length < 3 || name.length > 20)) return t('common.nameLength');
         return null;
       },
       password: (value) => {
-        if (!value) return 'Введите пароль';
-        if (isSignUp && value.length < 6) return 'Пароль должен содержать не менее 6 символов';
+        if (!value) return t('auth.passwordRequired');
+        if (isSignUp && value.length < 6) return t('auth.passwordLength');
         return null;
       },
       confirmation: (value, values) => {
         if (!isSignUp) return null;
-        if (!value) return 'Подтвердите пароль';
-        return value === values.password ? null : 'Пароли должны совпадать';
+        if (!value) return t('auth.confirmation');
+        return value === values.password ? null : t('auth.passwordMismatch');
       },
     },
   });
@@ -39,7 +42,7 @@ export default function AuthPage({ isSignUp = false }) {
     },
     onError: (error) => {
       if (isSignUp && error.status === 409) {
-        form.setFieldError('username', 'Такой пользователь уже существует');
+        form.setFieldError('username', t('auth.usernameTaken'));
       }
     },
   });
@@ -50,8 +53,8 @@ export default function AuthPage({ isSignUp = false }) {
   let formError;
   if (error && !(isSignUp && error.status === 409)) {
     formError = !isSignUp && error.status === 401
-      ? 'Неверное имя пользователя или пароль'
-      : error.status ? error.message : 'Проверьте подключение и попробуйте ещё раз';
+      ? t('auth.invalidCredentials')
+      : requestErrorText(t, error);
   }
   const submit = form.onSubmit((values) => {
     if (!mutation.isPending) mutation.mutate(values);
@@ -60,17 +63,17 @@ export default function AuthPage({ isSignUp = false }) {
   return (
     <main className="auth-screen">
       <form className="auth-card" onSubmit={submit}>
-        <div className="auth-logo" aria-hidden="true">h</div>
-        <Title order={1} size="h3" ta="center">{isSignUp ? 'Регистрация' : 'Вход'}</Title>
-        <TextInput label="Имя пользователя" autoComplete="username" autoFocus withAsterisk disabled={mutation.isPending} {...form.getInputProps('username')} />
-        <PasswordInput label="Пароль" autoComplete={isSignUp ? 'new-password' : 'current-password'} withAsterisk disabled={mutation.isPending} {...form.getInputProps('password')} />
+        <div className="auth-logo" aria-hidden="true">{t('common.brandMark')}</div>
+        <Title order={1} size="h3" ta="center">{isSignUp ? t('auth.signupTitle') : t('auth.loginTitle')}</Title>
+        <TextInput label={t('auth.username')} autoComplete="username" autoFocus withAsterisk disabled={mutation.isPending} {...form.getInputProps('username')} />
+        <PasswordInput visibilityToggleButtonProps={{ 'aria-label': t('common.togglePassword') }} label={t('auth.password')} autoComplete={isSignUp ? 'new-password' : 'current-password'} withAsterisk disabled={mutation.isPending} {...form.getInputProps('password')} />
         {isSignUp && (
-          <PasswordInput label="Подтвердите пароль" autoComplete="new-password" withAsterisk disabled={mutation.isPending} {...form.getInputProps('confirmation')} />
+          <PasswordInput visibilityToggleButtonProps={{ 'aria-label': t('common.togglePassword') }} label={t('auth.confirmation')} autoComplete="new-password" withAsterisk disabled={mutation.isPending} {...form.getInputProps('confirmation')} />
         )}
         {formError && <Text c="red" size="sm" role="alert">{formError}</Text>}
-        <Button type="submit" fullWidth loading={mutation.isPending}>{isSignUp ? 'Зарегистрироваться' : 'Войти'}</Button>
+        <Button type="submit" fullWidth loading={mutation.isPending}>{isSignUp ? t('auth.signup') : t('auth.login')}</Button>
         <Button component={Link} to={isSignUp ? '/login' : '/signup'} variant="subtle">
-          {isSignUp ? 'Уже есть аккаунт? Войти' : 'Создать аккаунт'}
+          {isSignUp ? t('auth.loginLink') : t('auth.signupLink')}
         </Button>
       </form>
     </main>

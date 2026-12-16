@@ -1,3 +1,6 @@
+import { useEffect } from 'react';
+import { I18nextProvider, useTranslation } from 'react-i18next';
+import { createI18n } from './i18n.js';
 import { Anchor, Button, Group, MantineProvider, Stack, Text, Title, createTheme } from '@mantine/core';
 import { BrowserRouter, Link, Outlet, Route, Routes, useNavigate } from 'react-router';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
@@ -17,6 +20,12 @@ const theme = createTheme({
 });
 
 function SiteLayout() {
+  const { t, i18n } = useTranslation();
+  useEffect(() => {
+    document.documentElement.lang = i18n.resolvedLanguage;
+    document.title = t('common.brand');
+    document.querySelector('meta[name="description"]')?.setAttribute('content', t('site.description'));
+  }, [i18n.resolvedLanguage, t]);
   const token = useChatStore((state) => state.token);
   const clearSession = useChatStore((state) => state.clearSession);
   const queryClient = useQueryClient();
@@ -30,8 +39,8 @@ function SiteLayout() {
   return (
     <div className="site-layout">
       <Group component="header" justify="space-between" px="md" py="xs" bg="white" style={{ borderBottom: '1px solid var(--line)' }}>
-        <Anchor component={Link} to="/" fw={700} underline="hover">Hexlet Chat</Anchor>
-        {token && <Button onClick={logout} variant="light" size="compact-sm">Выйти</Button>}
+        <Anchor component={Link} to="/" fw={700} underline="hover">{t('common.brand')}</Anchor>
+        {token && <Button onClick={logout} variant="light" size="compact-sm">{t('common.logout')}</Button>}
       </Group>
       <Outlet context={logout} />
     </div>
@@ -39,16 +48,18 @@ function SiteLayout() {
 }
 
 function NotFound() {
+  const { t } = useTranslation();
   return (
     <Stack component="main" align="center" justify="center" style={{ overflowY: 'auto' }} p="md">
-      <Title order={1}>404 — Страница не найдена</Title>
-      <Text c="dimmed">Проверьте адрес или вернитесь на главную.</Text>
-      <Button component={Link} to="/">На главную</Button>
+      <Title order={1}>{t('site.notFound')}</Title>
+      <Text c="dimmed">{t('site.notFoundHint')}</Text>
+      <Button component={Link} to="/">{t('common.home')}</Button>
     </Stack>
   );
 }
 
 const init = async (socket) => {
+  const i18n = await createI18n();
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: { staleTime: 30_000, refetchOnWindowFocus: false, retry: false },
@@ -57,18 +68,20 @@ const init = async (socket) => {
 
   return (
     <MantineProvider theme={theme}>
-      <QueryClientProvider client={queryClient}>
-        <BrowserRouter>
-          <Routes>
-            <Route element={<SiteLayout />}>
-              <Route index element={<App socket={socket} />} />
-              <Route path="login" element={<AuthPage key="login" />} />
-              <Route path="signup" element={<AuthPage key="signup" isSignUp />} />
-              <Route path="*" element={<NotFound />} />
-            </Route>
-          </Routes>
-        </BrowserRouter>
-      </QueryClientProvider>
+      <I18nextProvider i18n={i18n}>
+        <QueryClientProvider client={queryClient}>
+          <BrowserRouter>
+            <Routes>
+              <Route element={<SiteLayout />}>
+                <Route index element={<App socket={socket} />} />
+                <Route path="login" element={<AuthPage key="login" />} />
+                <Route path="signup" element={<AuthPage key="signup" isSignUp />} />
+                <Route path="*" element={<NotFound />} />
+              </Route>
+            </Routes>
+          </BrowserRouter>
+        </QueryClientProvider>
+      </I18nextProvider>
     </MantineProvider>
   );
 };

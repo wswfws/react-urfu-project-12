@@ -1,12 +1,12 @@
 import { Button, Group, Modal, Stack, Text, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
+import { useTranslation } from 'react-i18next';
+import { requestErrorText } from './i18n.js';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createChannel, removeChannel, renameChannel } from './chatData.js';
 
-const titles = { create: 'Создать канал', rename: 'Переименовать канал', remove: 'Удалить канал' };
-const actions = { create: 'Создать', rename: 'Сохранить', remove: 'Удалить' };
-
 export default function ChannelDialog({ kind, channel, channels, token, onClose, onCreated }) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const removing = kind === 'remove';
   const canSubmit = kind === 'create' || channel?.removable;
@@ -15,9 +15,9 @@ export default function ChannelDialog({ kind, channel, channels, token, onClose,
     validate: {
       name: (value) => {
         const name = value.trim();
-        if (name.length < 3 || name.length > 20) return 'Введите от 3 до 20 символов';
+        if (name.length < 3 || name.length > 20) return t('common.nameLength');
         if (channels.some((item) => item.id !== channel?.id && item.name === name)) {
-          return 'Канал с таким именем уже существует';
+          return t('channels.duplicate');
         }
         return null;
       },
@@ -58,29 +58,30 @@ export default function ChannelDialog({ kind, channel, channels, token, onClose,
       closeOnEscape={!mutation.isPending}
       closeOnClickOutside={!mutation.isPending}
       withCloseButton={!mutation.isPending}
-      title={titles[kind]}
+      title={t('channels.' + kind + 'Title')}
+      closeButtonProps={{ 'aria-label': t('common.close') }}
       centered
       radius="lg"
     >
       <form onSubmit={handleSubmit}>
         <Stack gap="md">
-          {!canSubmit ? <Text>Канал больше недоступен.</Text> : removing ? (
-            <Text style={{ overflowWrap: 'anywhere' }}>Удалить канал «{channel.name}» и все его сообщения?</Text>
+          {!canSubmit ? <Text>{t('channels.unavailable')}</Text> : removing ? (
+            <Text style={{ overflowWrap: 'anywhere' }}>{t('channels.removeConfirm', { name: channel.name })}</Text>
           ) : (
-            <TextInput label="Название" data-autofocus disabled={mutation.isPending} {...form.getInputProps('name')} />
+            <TextInput label={t('channels.name')} data-autofocus disabled={mutation.isPending} {...form.getInputProps('name')} />
           )}
           {mutation.error && (
             <Text c="red" size="sm" role="alert">
-              {mutation.error.status ? mutation.error.message : 'Проверьте подключение и попробуйте ещё раз'}
+              {requestErrorText(t, mutation.error)}
             </Text>
           )}
           <Group justify="flex-end" mt="xs">
             <Button type="button" variant="default" onClick={onClose} disabled={mutation.isPending} data-autofocus={!canSubmit ? true : undefined}>
-              Отмена
+              {t('common.cancel')}
             </Button>
             {canSubmit && (
               <Button type="submit" color={removing ? 'red' : undefined} loading={mutation.isPending} data-autofocus={removing ? true : undefined}>
-                {actions[kind]}
+                {t({ create: 'channels.create', rename: 'channels.save', remove: 'channels.remove' }[kind])}
               </Button>
             )}
           </Group>
